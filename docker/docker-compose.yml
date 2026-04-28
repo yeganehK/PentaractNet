@@ -1,0 +1,39 @@
+services:
+  pentaract:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=${POSTGRES_DB:-pentaract};Username=${POSTGRES_USER:-pentaract};Password=${POSTGRES_PASSWORD:-pentaract}
+      - Jwt__Secret=${JWT_SECRET:-super-secret-key-change-in-production-min-32-chars!!}
+      - Jwt__Issuer=${JWT_ISSUER:-pentaract}
+      - Jwt__Audience=${JWT_AUDIENCE:-pentaract}
+      - Jwt__ExpirationHours=${JWT_EXPIRATION_HOURS:-24}
+      - Superuser__Email=${SUPERUSER_EMAIL:-admin@pentaract.local}
+      - Superuser__Password=${SUPERUSER_PASSWORD:-admin123}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pentaract}
+      POSTGRES_USER: ${POSTGRES_USER:-pentaract}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pentaract}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pentaract}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pgdata:
